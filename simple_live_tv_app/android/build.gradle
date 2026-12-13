@@ -1,5 +1,5 @@
 buildscript {
-    ext.kotlin_version = '1.7.10'
+    ext.kotlin_version = '1.9.22'
     repositories {
         google()
         mavenCentral()
@@ -28,4 +28,14 @@ subprojects {
 
 tasks.register("clean", Delete) {
     delete rootProject.buildDir
+}
+
+subprojects { subproject ->
+    subproject.plugins.withId('com.android.library') {
+        subproject.android.buildToolsVersion = "35.0.0"
+        subproject.android.compileSdkVersion = 34
+    }
+    subproject.plugins.withId('com.android.application') {
+        subproject.android.buildToolsVersion = "35.0.0"
+    }
 }
