@@ -79,6 +79,13 @@ Future initServices() async {
   Get.put(SyncService());
 
   Get.put(FollowUserService());
+
+  // Android 5.1 零原生库斗鱼签名：复用系统内置 WebView JS 引擎执行动态加密脚本
+  const jsChannel = MethodChannel('simple_live_tv/js_eval');
+  DouyuSign.jsEvaluator = (script) async {
+    final res = await jsChannel.invokeMethod<String>('eval', {'script': script});
+    return res ?? '';
+  };
 }
 
 class MyApp extends StatelessWidget {

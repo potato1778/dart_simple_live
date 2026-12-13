@@ -33,7 +33,7 @@ class AppSettingsController extends GetxController {
         .getValue(LocalStorageService.kDanmuBottomMargin, 0.0);
 
     hardwareDecode.value = LocalStorageService.instance
-        .getValue(LocalStorageService.kHardwareDecode, true);
+        .getValue(LocalStorageService.kHardwareDecode, false);
     chatTextSize.value = LocalStorageService.instance
         .getValue(LocalStorageService.kChatTextSize, 14.0);
 
@@ -60,7 +60,7 @@ class AppSettingsController extends GetxController {
         .getValue(LocalStorageService.kRoomAutoExitDuration, 60);
 
     playerCompatMode.value = LocalStorageService.instance
-        .getValue(LocalStorageService.kPlayerCompatMode, false);
+        .getValue(LocalStorageService.kPlayerCompatMode, true);
 
     playerAutoPause.value = LocalStorageService.instance
         .getValue(LocalStorageService.kPlayerAutoPause, false);
@@ -89,7 +89,7 @@ class AppSettingsController extends GetxController {
         .getValue(LocalStorageService.kBilibiliLoginTip, true);
 
     playerBufferSize.value = LocalStorageService.instance
-        .getValue(LocalStorageService.kPlayerBufferSize, 32);
+        .getValue(LocalStorageService.kPlayerBufferSize, 12);
 
     autoUpdateFollowEnable.value = LocalStorageService.instance
         .getValue(LocalStorageService.kAutoUpdateFollowEnable, true);
@@ -107,7 +107,7 @@ class AppSettingsController extends GetxController {
     LocalStorageService.instance.setValue(LocalStorageService.kFirstRun, false);
   }
 
-  var hardwareDecode = true.obs;
+  var hardwareDecode = false.obs;
   void setHardwareDecode(bool e) {
     hardwareDecode.value = e;
     LocalStorageService.instance
@@ -205,14 +205,14 @@ class AppSettingsController extends GetxController {
         .setValue(LocalStorageService.kRoomAutoExitDuration, e);
   }
 
-  var playerCompatMode = false.obs;
+  var playerCompatMode = true.obs;
   void setPlayerCompatMode(bool e) {
     playerCompatMode.value = e;
     LocalStorageService.instance
         .setValue(LocalStorageService.kPlayerCompatMode, e);
   }
 
-  var playerBufferSize = 32.obs;
+  var playerBufferSize = 12.obs;
   void setPlayerBufferSize(int e) {
     playerBufferSize.value = e;
     LocalStorageService.instance

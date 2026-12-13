@@ -21,9 +21,8 @@ mixin PlayerMixin {
   late final player = Player(
     configuration: const PlayerConfiguration(
       title: "Simple Live Player",
-      // bufferSize:
-      //     // media-kit #549
-      //     AppSettingsController.instance.playerBufferSize.value * 1024 * 1024,
+      // 1GB RAM 老电视限制前向缓冲为 12MB，避免默认 32MB+32MB 撑爆内存
+      bufferSize: 12 * 1024 * 1024,
     ),
   );
 
@@ -212,8 +211,23 @@ class PlayerController extends BaseController
   @override
   void onInit() {
     initSystem();
+    initLowRamMpvOptions();
     initStream();
     super.onInit();
+  }
+
+  Future<void> initLowRamMpvOptions() async {
+    try {
+      final platform = player.platform;
+      if (platform is NativePlayer) {
+        // 直播流无需回溯缓存，压低后向缓存以节省 1GB RAM 电视内存
+        await platform.setProperty('demuxer-max-back-bytes', '2097152');
+        await platform.setProperty('cache-secs', '8');
+        await platform.setProperty('profile', 'fast');
+      }
+    } catch (e) {
+      Log.d("设置低内存 mpv 参数失败: $e");
+    }
   }
 
   var width = 0.obs;

@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  Flutter 3.22.3 · <code>minSdk 21</code> · v1 + v2 signing · Pure-Dart Douyin <code>a_bogus</code> signer + mobile reflow fallback
+  Flutter 3.22.3 · <code>minSdk 21</code> · v1 + v2 signing · Zero QuickJS native libs · Douyin / Huya / Douyu / Bilibili all verified on device
 </p>
 
 ---
@@ -22,33 +22,35 @@
 
 Upstream and active community builds (Flutter 3.29+ / 3.41.9) raise the minimum Android engine requirement to `minSdk = 24` (Android 7.0+) and disable v1 JAR signing by default. Older Android 5.0 / 5.1 / 6.0 TVs and TV boxes fail installation with `INSTALL_FAILED_OLDER_SDK` or package parsing errors.
 
-Meanwhile, the legacy `tv_v1.3.5` release has broken Douyin Live endpoints, and newer upstream fixes introduce `dart_quickjs` (requiring Dart 3.10 and native shared libraries) to compute Douyin's `a_bogus` signature, which does not build under Flutter 3.22.
+Meanwhile, the legacy `tv_v1.3.5` release has broken Douyin endpoints, Huya streams drop after ~1 second due to outdated TARS token requests, and Douyu's remote signing endpoint is offline. Newer community fixes rely on `dart_quickjs` (requiring Dart 3.10 and native shared libraries), which does not compile under Flutter 3.22.
 
 ## Scope of Changes
 
-Branched from [xiaoyaocz/dart_simple_live](https://github.com/xiaoyaocz/dart_simple_live) (`v1.8.6` / `tv_v1.3.5`) with minimal targeted modifications:
+Branched from [xiaoyaocz/dart_simple_live](https://github.com/xiaoyaocz/dart_simple_live) (`v1.8.6` / `tv_v1.3.5`) with zero extra native `.so` dependencies and minimal targeted changes:
 
 1. **Android 5.x / 6.x build baseline**: Built on Flutter `3.22.3` + JDK 17 with `minSdk 21`, v1 + v2 APK signing, and unified `compileSdk 34` / `buildTools 35.0.0` across Android plugin subprojects.
-2. **Backported Douyin Live fixes (2026-11)**: Ported `douyin_site.dart`, `platform_identity.dart`, and `douyin_cookie_helper.dart` from [June6699/dart_simple_live](https://github.com/June6699/dart_simple_live), including category/recommendation parsing, stream quality fixes, and the mobile `reflow` fallback for anonymous login-wall rooms (`enter_mode=1`).
-3. **Zero-native pure-Dart `a_bogus` signer**: Rewrote the 437-line JavaScript `getABogus` implementation (SM3 + RC4 + custom Base64) into pure Dart in `simple_live_core/lib/src/scripts/douyin_sign.dart`, removing the `dart_quickjs` dependency. Verified bit-for-bit against the reference JS output in unit tests (`<1ms` per call).
+2. **Douyin Live fixes + pure-Dart `a_bogus` signer**: Ported `douyin_site.dart`, `platform_identity.dart`, and `douyin_cookie_helper.dart` from [June6699/dart_simple_live](https://github.com/June6699/dart_simple_live) (category/quality fixes + mobile `reflow` fallback for anonymous login-wall rooms). Rewrote the 437-line JavaScript `getABogus` implementation (SM3 + RC4 + custom Base64) into pure Dart in `douyin_sign.dart`, removing `dart_quickjs`. Verified bit-for-bit against the reference JS output (`<1ms` per call).
+3. **Huya Live fix (1-second disconnect / black-screen loop)**: Ported `huya_site.dart`, `getCdnTokenEx` TARS protocol models, and updated `HYSDK` User-Agent, fixing CDN-initiated stream termination after ~150ms.
+4. **Douyu Live fix (zero-QuickJS built-in Android WebView JS eval)**: Ported `douyu_site.dart` and `douyu_passport.dart`, wiring `DouyuSign.jsEvaluator` through a lazy-initialized `MethodChannel` in `MainActivity.kt` that evaluates Douyu's dynamic `ub98484234` script via Android's built-in `WebView.evaluateJavascript` — no `libquickjs.so` needed, and zero memory overhead unless Douyu is opened.
+5. **1GB RAM TV playback defaults**: Disabled standard `vo=gpu` hardware decode by default and enabled **Compatibility Mode** (`vo=mediacodec_embed` + `hwdec=mediacodec` zero-copy hardware decoding); capped `libmpv` forward buffer to `12MB`, backward buffer to `2MB`, `cache-secs=8`, and `profile=fast`.
 
 ## Platform Status
 
-Verified on live endpoints on 2026-12-13 (tested on Haier `WATERFALL_T962` / Amlogic T962 / Android 5.1 / 1GB RAM / 32-bit ARM):
+Verified on live endpoints and real hardware on 2026-12-13 (Haier `WATERFALL_T962` / Amlogic T962 / Android 5.1 / 1GB RAM / 32-bit ARM):
 
 | Platform | Status | Notes |
 |---|---|---|
-| Douyin Live | ✅ Working | Categories, recommendations, room details, 4 stream qualities, and FLV/HLS URLs verified (pure-Dart `a_bogus` + `reflow` fallback) |
-| Huya Live | ✅ Working | Recommendations and live rooms verified |
+| Douyin Live | ✅ Working | Pure-Dart `a_bogus` + mobile `reflow` fallback; categories, recommendations, 4 qualities, and 1080p streams verified on device |
+| Huya Live | ✅ Working | Upgraded to `getCdnTokenEx` TARS + updated `HYSDK` UA; sustained playback without 1-second disconnects |
+| Douyu Live | ✅ Working | Dynamic JS signing via lazy-loaded system WebView; verified on Android 5.1 hardware |
 | Bilibili Live | ✅ Working | Uses upstream `v1.3.5` implementation |
-| Douyu Live | ⚠️ Unfixed | 2026 signing requires executing dynamically served obfuscated JS; not included in this zero-native fork |
 
 ## Installation & Known Pitfalls
 
-1. Download `SimpleLive-TV-v1.3.5-android5-sdk21.apk` from **Releases**.
+1. Download the latest `SimpleLive-TV-v1.3.5-android5.2-sdk21.apk` from **Releases**.
 2. **Playback settings for older TVs (e.g., Amlogic T962, 1GB RAM)**:
-   - Recommended: **disable standard Hardware Decoding and enable Compatibility Mode** (`vo=mediacodec_embed` + `hwdec=mediacodec` zero-copy hardware decoding, which plays 1080p streams smoothly).
-   - The default `vo=gpu` hardware path on older Amlogic SoCs can trigger OMX `ion OOM` or leak the single-instance `vdec` slot in `mediaserver`, forcing all later attempts to fall back to CPU software decoding. If playback stutters after trying default hardware decode, **cold-reboot the TV once to release `vdec`**, then play directly with Compatibility Mode enabled.
+   - Fresh installs of `v1.3.5-android5.2` default to **standard Hardware Decoding OFF + Compatibility Mode ON** (`vo=mediacodec_embed` + `hwdec=mediacodec` zero-copy hardware decoding, smooth at 1080p). If upgrading over an older install, check settings once to confirm.
+   - The default `vo=gpu` hardware path on older Amlogic SoCs can trigger OMX `ion OOM` or leak the single-instance `vdec` slot in `mediaserver`, forcing all later attempts to fall back to CPU software decoding. If playback stutters after trying `vo=gpu` hardware decode, **cold-reboot the TV once to release `vdec`**, then play directly with Compatibility Mode enabled.
 3. This APK is signed with a separate release key; uninstall any existing `com.xycz.simple_live_tv` from another source before installing.
 
 ## Building from Source
@@ -71,6 +73,6 @@ For release signing, configure your local keystore in `simple_live_tv_app/androi
 ## Attribution & License
 
 - Original upstream project: [xiaoyaocz/dart_simple_live](https://github.com/xiaoyaocz/dart_simple_live)
-- Douyin Live protocol and login-wall fixes ported from: [June6699/dart_simple_live](https://github.com/June6699/dart_simple_live)
+- Douyin / Huya / Douyu protocol fixes ported from: [June6699/dart_simple_live](https://github.com/June6699/dart_simple_live)
 - Android 5.x/6.x compatibility fork maintainer: Reese
 - License: **GNU General Public License v3.0 (GPL-3.0)**, see [LICENSE](LICENSE). Provided strictly for technical study and personal non-commercial use.
