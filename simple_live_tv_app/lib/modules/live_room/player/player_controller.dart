@@ -216,18 +216,35 @@ class PlayerController extends BaseController
     super.onInit();
   }
 
-  Future<void> initLowRamMpvOptions() async {
+  Future<void> _trySetMpvProperty(
+    NativePlayer platform,
+    String key,
+    String value,
+  ) async {
     try {
-      final platform = player.platform;
-      if (platform is NativePlayer) {
-        // 直播流无需回溯缓存，压低后向缓存以节省 1GB RAM 电视内存
-        await platform.setProperty('demuxer-max-back-bytes', '2097152');
-        await platform.setProperty('cache-secs', '8');
-        await platform.setProperty('profile', 'fast');
-      }
+      await platform.setProperty(key, value);
     } catch (e) {
-      Log.d("设置低内存 mpv 参数失败: $e");
+      Log.d("设置 mpv 参数 $key=$value 失败: $e");
     }
+  }
+
+  Future<void> initLowRamMpvOptions() async {
+    final platform = player.platform;
+    if (platform is! NativePlayer) {
+      return;
+    }
+    // 直播流无需回溯缓存，压低后向缓存以节省 1GB RAM 电视内存
+    await _trySetMpvProperty(platform, 'demuxer-max-back-bytes', '2097152');
+    await _trySetMpvProperty(platform, 'cache-secs', '8');
+    await _trySetMpvProperty(platform, 'profile', 'fast');
+    // 防止直播 TCP 假死卡住不报超时；同时允许 FFmpeg 对瞬断 TCP 自动续连
+    // （不加 reconnect_on_http_error，403/404 过期地址仍会立刻交给上层重新签名取流）
+    await _trySetMpvProperty(platform, 'network-timeout', '15');
+    await _trySetMpvProperty(
+      platform,
+      'stream-lavf-o',
+      'reconnect=1,reconnect_streamed=1,reconnect_on_network_error=1,reconnect_delay_max=3',
+    );
   }
 
   var width = 0.obs;
@@ -242,7 +259,9 @@ class PlayerController extends BaseController
   void initStream() {
     _errorSubscription = player.stream.error.listen((event) {
       Log.d("播放器错误：$event");
-      if (event.contains('no sound.')) {
+      final normalized = event.trim().toLowerCase();
+      if (normalized.contains('no sound.') ||
+          normalized.contains('error decoding audio.')) {
         return;
       }
       //SmartDialog.showToast(event);

@@ -105,6 +105,12 @@ class LocalStorageService extends GetxService {
   /// 哔哩哔哩cookie
   static const String kBilibiliCookie = "BilibiliCookie";
 
+  /// 斗鱼cookie与续期凭据/持久化匿名设备号
+  static const String kDouyuCookie = "DouyuCookie";
+  static const String kDouyuLtp0 = "DouyuLtp0";
+  static const String kDouyuPassportDid = "DouyuPassportDid";
+  static const String kDouyuDeviceId = "DouyuDeviceId";
+
   ///主题色
   static const String kStyleColor = "kStyleColor";
 

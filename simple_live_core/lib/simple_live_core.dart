@@ -9,6 +9,7 @@ export 'src/douyin_site.dart';
 export 'src/common/core_log.dart';
 export 'src/common/core_error.dart';
 export 'src/common/douyin_cookie_helper.dart';
+export 'src/common/douyu_passport.dart';
 export 'src/scripts/douyu_sign.dart';
 export 'src/model/live_message.dart';
 export 'src/danmaku/bilibili_danmaku.dart';
